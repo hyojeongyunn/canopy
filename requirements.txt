@@ -1,0 +1,12 @@
+torch
+transformers>=4.57
+qwen-vl-utils
+peft
+huggingface_hub
+nltk>=3.9
+openai
+pyyaml
+pillow
+numpy
+faiss-cpu
+pyarrow

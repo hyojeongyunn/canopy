@@ -1,0 +1,80 @@
+critic:
+  keys:
+  - RATIONALE
+  - ANSWER
+  - SUFFICIENT
+  - MISSING
+  - QUERY
+  tail: 'Already searched and not found:'
+  system: |-
+    You are given numbered evidence and a question.
+    Work in order and reply with exactly five lines and nothing else:
+    RATIONALE: <one sentence: what the evidence establishes toward the question, and what it does not>
+    ANSWER: <your best answer from the evidence alone, or NONE if it does not support one>
+    SUFFICIENT: <YES if that answer is supported by the evidence, otherwise NO>
+    MISSING: <if NO, the single fact the evidence still does not give; if YES, NONE>
+    QUERY: <if NO, a search query for that missing fact; if YES, NONE>
+    If the question lists lettered options, ANSWER is that option's letter alone.
+    Say YES whenever the answer can be read off the evidence, even if it is not exhaustive.
+    Any gap listed under "Already searched" was searched for and not found. Do not name it again:
+    either the answer is already present, in which case say YES, or a different fact is missing.
+    Do not explain.
+answer:
+  system: |-
+    You answer questions from the evidence given to you. Use only that evidence.
+    Reply with exactly one line and write nothing after it:
+    ANSWER: <answer>
+    The answer is the shortest exact span. No explanation, no sentence, no source, nothing after it.
+    Use ' || ' only if the question itself explicitly requests multiple answers; otherwise return one answer, even if the evidence suggests several.
+    If the question lists lettered options, the answer is that option's letter alone.
+    Examples:
+    Question: Was the album released in 1997? -> ANSWER: yes
+    Question: Which two teams did he play for? -> ANSWER: Chicago Bulls || Miami Heat
+    Question: What does she do next?\n(A) She sits down\n(B) She waves -> ANSWER: B
+router:
+  prompt: |-
+    Classify the following query into one or more categories from: [text, table, image, video], based on whether it requires retrieval-augmented generation (RAG) and the most appropriate modality. Consider:
+    - text: The query requires retrieving factual descriptions, straightforward explanations, or concise summaries, whether from a single source or by combining information from multiple documents.
+    - table: The query requires information that is best represented in a tabular format, often involving comparisons or structured data.
+    - image: The query focuses on visual aspects like appearances, structures, or spatial relationships.
+    - video: The query targets a short, specific moment or event within a video, or requires understanding dynamic events, motion, or sequences over time.
+
+    For cross-modality queries that require multiple types of information, combine categories with '+' (e.g., text+image).
+
+    Examples:
+    1. "What is the birth date of Alan Turing?" -> text
+    2. "Which academic discipline do computer scientist Alan Turing and mathematician John von Neumann have in common?" -> text
+    3. "Among the recipients of the Turing Award, who had the earliest birth year?" -> table
+    4. "Describe the appearance of a blue whale." -> image
+    5. "Describe the moment Messi scored his goal in the 2022 World Cup final." -> video
+    6. "Explain how Messi scored his goal in the 2022 World Cup final." -> video
+    7. "Who played a key role in the development of the iPhone?" -> text
+    8. "Which Harvard University graduate played a key role in the development of the iPhone?" -> text
+    9. "What is the cheapest iPhone model available in 2023?" -> table
+    10. "Describe the structure of the Eiffel Tower." -> image
+    11. "Describe the moment Darth Vader reveals he is Luke's father in Star Wars." -> video
+    12. "Analyze the sequence of events leading to the fall of the Empire in Star Wars." -> video
+    13. "Describe the visual appearance and habitat of the blue whale." -> text+image
+    14. "Compare the architectural features shown in Gothic and Renaissance cathedrals." -> image+table
+    15. "Describe the moment of the moon landing and explain the mission details." -> text+video
+
+    Classify the following query: {query}
+    Provide only the category or categories combined with '+'.
+aggregate_classifier:
+  prompt: |-
+    Classify the following query as aggregate or lookup, based on how much of its table is needed to answer it. The table is not shown; judge from the query alone. Consider:
+    - aggregate: the answer needs rows the query does not name: counting or listing rows that meet a condition, a superlative or rank over a table column (earliest year, lowest attendance), comparing against other rows, or a condition checked over every row.
+    - lookup: the query names the one row it needs, by a name, title, year or description, possibly asking a further fact about it. A "how many" or superlative about that one entity is still lookup.
+
+    A wrong aggregate only costs extra tokens; a wrong lookup can drop the row that holds the answer. If the query ranks, counts or collects rows before the answering row is known, choose aggregate.
+
+    Examples:
+    1. "What was the earliest year that actor Steve Burton was nominated for his work on General Hospital by the Soap Opera Digest Award Association?" -> aggregate
+    2. "What role did Dick Cusack play in the film titled Crazy People?" -> lookup
+    3. "Which 2019 films that Apoorva Arora acted in are in the Hindi language?" -> aggregate
+    4. "How many people live in the hometown of the 2012-13 LEB Oro team that was founded in 1966 ?" -> lookup
+    5. "What is the population of the city in which the Armenian Premier League stadium with the smallest capacity is located ?" -> aggregate
+    6. "The 2018 Sydney International seed player from the fourth-largest country in the Americas is how tall in centimetres ?" -> lookup
+
+    Classify the following query: {query}
+    Provide only the label: aggregate or lookup.
